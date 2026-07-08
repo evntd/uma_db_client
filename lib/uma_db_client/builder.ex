@@ -8,10 +8,20 @@ defmodule UmaDbClient.Builder do
 
   alias UmaDb.V1
 
-  @doc "Builds an `UmaDb.V1.Event` struct."
-  @spec event(String.t(), [String.t()], binary()) :: V1.Event.t()
-  def event(type, tags \\ [], data \\ <<>>) do
-    %V1.Event{event_type: type, tags: tags, data: data}
+  @doc """
+  Builds an `UmaDb.V1.Event` struct.
+
+  `metadata` is a map or keyword list of `{key, value}` string pairs, each
+  converted into an `UmaDb.V1.MetadataEntry`.
+  """
+  @spec event(String.t(), [String.t()], binary(), Enumerable.t()) :: V1.Event.t()
+  def event(type, tags \\ [], data \\ <<>>, metadata \\ []) do
+    %V1.Event{
+      event_type: type,
+      tags: tags,
+      data: data,
+      metadata: Enum.map(metadata, fn {k, v} -> %V1.MetadataEntry{key: k, value: v} end)
+    }
   end
 
   @doc "Builds a `UmaDb.V1.Query` from a list of `UmaDb.V1.QueryItem` structs."

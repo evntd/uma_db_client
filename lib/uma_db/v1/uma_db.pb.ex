@@ -1,4 +1,4 @@
-# Generated from umadb-proto/proto/v1/umadb.proto (package umadb.v1)
+# Generated from umadb-proto 0.6.4 proto/v1/umadb.proto (package umadb.v1)
 # To regenerate:
 #   protoc --elixir_out=plugins=grpc:./lib \
 #          --proto_path=<path-to-proto-dir> \
@@ -23,6 +23,14 @@ defmodule UmaDb.V1.Event do
   field(:tags, 2, repeated: true, type: :string)
   field(:data, 3, type: :bytes)
   field(:uuid, 4, type: :string)
+  field(:metadata, 5, repeated: true, type: UmaDb.V1.MetadataEntry)
+end
+
+defmodule UmaDb.V1.MetadataEntry do
+  use Protobuf, syntax: :proto3, protoc_gen_elixir_version: "0.12.0"
+
+  field(:key, 1, type: :string)
+  field(:value, 2, type: :string)
 end
 
 defmodule UmaDb.V1.SequencedEvent do
@@ -64,7 +72,7 @@ defmodule UmaDb.V1.ReadRequest do
   field(:start, 2, proto3_optional: true, type: :uint64)
   field(:backwards, 3, proto3_optional: true, type: :bool)
   field(:limit, 4, proto3_optional: true, type: :uint32)
-  field(:subscribe, 5, proto3_optional: true, type: :bool)
+  field(:subscribe, 5, proto3_optional: true, type: :bool, deprecated: true)
   field(:batch_size, 6, proto3_optional: true, type: :uint32, json_name: "batchSize")
 end
 

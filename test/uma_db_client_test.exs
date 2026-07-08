@@ -14,6 +14,12 @@ defmodule UmaDbClientTest do
       ev = Builder.event("Foo")
       assert ev.tags == []
       assert ev.data == <<>>
+      assert ev.metadata == []
+    end
+
+    test "builds metadata entries from key/value pairs" do
+      ev = Builder.event("Foo", [], <<>>, %{"correlation_id" => "abc"})
+      assert [%V1.MetadataEntry{key: "correlation_id", value: "abc"}] = ev.metadata
     end
   end
 
@@ -66,6 +72,16 @@ defmodule UmaDbClientTest do
       assert decoded.event_type == "Foo"
       assert decoded.tags == ["a", "b"]
       assert decoded.data == "hello"
+    end
+
+    test "Event with metadata encodes and decodes" do
+      ev = Builder.event("Foo", [], "hello", [{"user", "alice"}, {"trace", "xyz"}])
+      decoded = ev |> V1.Event.encode() |> V1.Event.decode()
+
+      assert decoded.metadata == [
+               %V1.MetadataEntry{key: "user", value: "alice"},
+               %V1.MetadataEntry{key: "trace", value: "xyz"}
+             ]
     end
 
     test "AppendRequest with nested messages encodes and decodes" do

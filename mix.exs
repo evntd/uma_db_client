@@ -1,10 +1,14 @@
 defmodule UmaDbClient.MixProject do
   use Mix.Project
 
+  @version "0.6.4"
+  @source_url "https://github.com/evntd/umadb_client"
+  @maintainers ["Jake Bruun"]
+
   def project do
     [
       app: :uma_db_client,
-      version: "0.1.0",
+      version: @version,
       elixir: "~> 1.18",
       start_permanent: Mix.env() == :prod,
       description: "Elixir gRPC client for UmaDB (DCB service)",
@@ -30,15 +34,19 @@ defmodule UmaDbClient.MixProject do
 
   defp package do
     [
+      maintainers: @maintainers,
       licenses: ["MIT"],
-      links: %{"GitHub" => "https://github.com/evntd/umadb_client"}
+      links: %{"GitHub" => @source_url}
     ]
   end
 
   defp docs do
     [
       main: "UmadbClient",
-      extras: ["README.md"]
+      extras: [
+        "README.md",
+        "LICENSE"
+      ]
     ]
   end
 end
