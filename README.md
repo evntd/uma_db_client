@@ -10,12 +10,12 @@ underlying proto message structs.
 ## Installation
 
 If [available in Hex](https://hex.pm/docs/publish), the package can be installed
-by adding `umadb_client` to your list of dependencies in `mix.exs`:
+by adding `uma_db_client` to your list of dependencies in `mix.exs`:
 
 ```elixir
 def deps do
   [
-    {:umadb_client, "~> 0.6.4"}
+    {:uma_db_client, "~> 0.6.4"}
   ]
 end
 ```
