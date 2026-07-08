@@ -1,4 +1,4 @@
-# UmadbClient
+# Elixir Client for UmaDB
 
 An Elixir gRPC client for [UmaDB](https://umadb.io)'s DCB (Dynamic Consistency
 Boundary) event store service. It wraps the generated `UmaDb.V1.DCB.Stub` with a
