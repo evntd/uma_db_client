@@ -1,4 +1,4 @@
-# Generated from umadb-proto 0.6.4 proto/v1/umadb.proto (package umadb.v1)
+# Generated from umadb-proto 0.6.7 proto/v1/umadb.proto (package umadb.v1)
 # To regenerate:
 #   protoc --elixir_out=plugins=grpc:./lib \
 #          --proto_path=<path-to-proto-dir> \

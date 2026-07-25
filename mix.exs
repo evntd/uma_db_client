@@ -1,7 +1,7 @@
 defmodule UmaDbClient.MixProject do
   use Mix.Project
 
-  @version "0.6.4"
+  @version "0.6.7"
   @source_url "https://github.com/evntd/uma_db_client"
   @maintainers ["Jake Bruun"]
 
@@ -45,6 +45,7 @@ defmodule UmaDbClient.MixProject do
       main: "UmadbClient",
       extras: [
         "README.md",
+        "CHANGELOG.md",
         "LICENSE"
       ]
     ]

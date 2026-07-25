@@ -15,7 +15,7 @@ by adding `uma_db_client` to your list of dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:uma_db_client, "~> 0.6.4"}
+    {:uma_db_client, "~> 0.6.7"}
   ]
 end
 ```
@@ -47,7 +47,7 @@ When that proto changes, regenerate the module as follows.
    crate; grab the version you want from crates.io and extract it:
 
    ```bash
-   VERSION=0.6.4
+   VERSION=0.6.7
    curl -sSL "https://crates.io/api/v1/crates/umadb-proto/${VERSION}/download" \
      -H "User-Agent: umadb-client-dev" -o "/tmp/umadb-proto-${VERSION}.crate"
    tar xzf "/tmp/umadb-proto-${VERSION}.crate" -C /tmp
