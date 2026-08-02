@@ -7,7 +7,7 @@ defmodule UmaDbClient do
       {:ok, channel} = UmaDbClient.connect("localhost:50051")
 
       # Append events
-      event = UmaDbClient.Builder.event("OrderPlaced", ["order:1"], Jason.encode!(%{id: 1}))
+      event = UmaDbClient.Builder.event(type: "OrderPlaced", tags: ["order:1"], data: Jason.encode!(%{id: 1}))
       {:ok, position} = UmaDbClient.append(channel, [event])
 
       # Read events as a lazy stream
@@ -22,6 +22,25 @@ defmodule UmaDbClient do
 
       cred = GRPC.Credential.new(ssl: [cacertfile: "/path/to/ca.pem"])
       {:ok, channel} = UmaDbClient.connect("myserver:443", cred: cred)
+
+  ## Encoding and decoding payloads
+
+  Event `data` is raw bytes, so callers normally encode and decode by hand. To
+  configure that once, `use` this module to generate a client facade:
+
+      defmodule MyApp.DB do
+        use UmaDbClient, encode: &Jason.encode!/1, decode: &Jason.decode!/1
+      end
+
+      {:ok, channel} = MyApp.DB.connect("localhost:50051")
+
+      event = MyApp.DB.event(type: "OrderPlaced", tags: ["order:1"], data: %{id: 1})
+      {:ok, position} = MyApp.DB.append(channel, [event])
+
+      {:ok, stream} = MyApp.DB.read(channel)
+      Enum.each(stream, fn %UmaDbClient.Event{data: data} -> IO.inspect(data) end)
+
+  See `__using__/1` for the full list of generated functions.
   """
 
   alias UmaDb.V1.DCB.Stub
@@ -29,6 +48,81 @@ defmodule UmaDbClient do
 
   @type channel :: GRPC.Channel.t()
   @type position :: non_neg_integer()
+
+  @doc """
+  Generates a client facade with payload encoding and decoding configured.
+
+  ## Options
+
+  - `:encode` — applied to `event/1`'s `:data` before it is sent
+  - `:decode` — applied to each event's `data` when read
+
+  Both are optional and independent. Each accepts a one-argument function, a
+  `{module, function}` tuple, or a module — exporting `encode!/1` for `:encode`
+  and `decode!/1` for `:decode`, so `encode: Jason, decode: Jason` works.
+
+  ## Generated functions
+
+  - `event/1` — like `UmaDbClient.Builder.event/1`, but `:data` is a term run
+    through `:encode`. Pass `:raw_data` instead to supply already-encoded bytes;
+    passing both raises `ArgumentError`.
+  - `read/2` and `subscribe/2` — return a lazy stream of `UmaDbClient.Event`
+    structs with `data` decoded via `:decode`.
+  - `connect/2`, `append/3`, `head/1`, `get_tracking_info/2` — delegate to this
+    module.
+  - `query/1`, `query_item/2`, `append_condition/1`, `tracking_info/2` —
+    delegate to `UmaDbClient.Builder`.
+  """
+  defmacro __using__(opts) do
+    encode = Keyword.get(opts, :encode)
+    decode = Keyword.get(opts, :decode)
+
+    quote do
+      @doc """
+      Builds an `UmaDb.V1.Event`, encoding `:data` with the configured encoder.
+      """
+      @spec event(keyword()) :: UmaDb.V1.Event.t()
+      def event(opts) when is_list(opts) do
+        opts
+        |> UmaDbClient.Builder.__encode_opts__(unquote(encode))
+        |> UmaDbClient.Builder.event()
+      end
+
+      @doc """
+      Reads events, returning a lazy stream of decoded `UmaDbClient.Event` structs.
+      """
+      @spec read(UmaDbClient.channel(), keyword()) :: {:ok, Enumerable.t()} | {:error, term()}
+      def read(channel, opts \\ []) do
+        UmaDbClient.__decode_stream__(UmaDbClient.read(channel, opts), unquote(decode))
+      end
+
+      @doc """
+      Subscribes to events, returning a lazy stream of decoded `UmaDbClient.Event` structs.
+      """
+      @spec subscribe(UmaDbClient.channel(), keyword()) ::
+              {:ok, Enumerable.t()} | {:error, term()}
+      def subscribe(channel, opts \\ []) do
+        UmaDbClient.__decode_stream__(UmaDbClient.subscribe(channel, opts), unquote(decode))
+      end
+
+      defdelegate connect(target, opts \\ []), to: UmaDbClient
+      defdelegate append(channel, events, opts \\ []), to: UmaDbClient
+      defdelegate head(channel), to: UmaDbClient
+      defdelegate get_tracking_info(channel, source), to: UmaDbClient
+
+      defdelegate query(items), to: UmaDbClient.Builder
+      defdelegate query_item(types \\ [], tags \\ []), to: UmaDbClient.Builder
+      defdelegate append_condition(opts \\ []), to: UmaDbClient.Builder
+      defdelegate tracking_info(source, position), to: UmaDbClient.Builder
+    end
+  end
+
+  @doc false
+  def __decode_stream__({:ok, stream}, decode) do
+    {:ok, Stream.map(stream, &UmaDbClient.Event.from_sequenced(&1, decode))}
+  end
+
+  def __decode_stream__({:error, _} = err, _decode), do: err
 
   @doc """
   Opens a gRPC channel to a UmaDB server.
