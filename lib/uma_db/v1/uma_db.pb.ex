@@ -1,4 +1,4 @@
-# Generated from umadb-proto 0.6.14 proto/v1/umadb.proto (package umadb.v1)
+# Generated from umadb-proto 0.7.2 proto/v1/umadb.proto (package umadb.v1)
 # To regenerate:
 #   protoc --elixir_out=plugins=grpc:./lib \
 #          --proto_path=<path-to-proto-dir> \
@@ -38,6 +38,12 @@ defmodule UmaDb.V1.SequencedEvent do
 
   field(:position, 1, type: :uint64)
   field(:event, 2, type: UmaDb.V1.Event)
+
+  field(:tracking_info, 3,
+    proto3_optional: true,
+    type: UmaDb.V1.TrackingInfo,
+    json_name: "trackingInfo"
+  )
 end
 
 defmodule UmaDb.V1.QueryItem do

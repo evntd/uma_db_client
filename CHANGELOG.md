@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.6.14] - 2026-07-31
+## [0.7.2] - 2026-08-04
 
 ### Added
 
@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   absent. An event recorded without a payload reads back as `data: nil`.
   `UmaDbClient.read/2` and `UmaDbClient.subscribe/2` are unchanged and still
   return `UmaDb.V1.SequencedEvent` structs.
+- `UmaDb.V1.SequencedEvent` gains an optional `tracking_info` field, added to the
+  proto in umadb 0.7.0. Reads and subscriptions now return the tracking cursor
+  that was recorded with the append. The change is additive and wire-compatible.
+  `UmaDbClient.Event` exposes it as a `%{source: ..., position: ...}` map, or
+  `nil` when the event was appended without one.
 
 ### Changed
 
@@ -47,16 +52,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The new `:uuid` option makes idempotent conditional appends reachable from the
   builder; previously it required constructing a `%UmaDb.V1.Event{}` by hand.
 
+- Track `umadb-proto` 0.7.2, up from 0.6.4. The only schema change in that range
+  is the `SequencedEvent.tracking_info` field noted above, introduced in 0.7.0;
+  0.7.1 and 0.7.2 are byte-identical to it.
+
 ### Fixed
 
 - ExDoc `main` pointed at `UmadbClient` instead of `UmaDbClient`, so the generated
   documentation's landing page redirected to a nonexistent module page.
-
-### Changed
-
-- Track `umadb-proto` 0.6.14. The proto is byte-identical to 0.6.4, so there are no
-  wire or public-API changes; this release only aligns the client version with the
-  latest UmaDB.
 
 ### Documentation
 
@@ -88,6 +91,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Build and publish GitHub Actions workflows.
 - MIT license.
 
-[0.6.14]: https://github.com/evntd/uma_db_client/compare/v0.6.7...v0.6.14
+[0.7.2]: https://github.com/evntd/uma_db_client/compare/v0.6.7...v0.7.2
 [0.6.7]: https://github.com/evntd/uma_db_client/compare/v0.6.4...v0.6.7
 [0.6.4]: https://github.com/evntd/uma_db_client/releases/tag/v0.6.4

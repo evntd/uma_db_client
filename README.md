@@ -14,7 +14,7 @@ Add `uma_db_client` to your list of dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:uma_db_client, "~> 0.6.14"}
+    {:uma_db_client, "~> 0.7.2"}
   ]
 end
 ```
@@ -171,6 +171,7 @@ generated proto structs:
 | `tags` | list of tag strings |
 | `data` | decoded payload, or raw bytes when no `:decode` is set |
 | `uuid` | `nil` when the event carries no identifier |
+| `tracking_info` | `%{source: ..., position: ...}`, or `nil` if none was recorded |
 | `metadata` | a plain map, not `MetadataEntry` structs |
 
 An event recorded **without** a payload comes back as `data: nil`. The decoder is
@@ -361,6 +362,28 @@ tracking = Builder.tracking_info("projection:orders", source_position)
   UmaDbClient.append(channel, [event], tracking_info: tracking)
 ```
 
+Since UmaDB 0.7.0 the cursor recorded with an append is also returned when the
+event is read back, so a consumer can see which upstream position an event was
+committed with:
+
+```elixir
+{:ok, stream} = UmaDbClient.read(channel)
+
+Enum.each(stream, fn %UmaDb.V1.SequencedEvent{tracking_info: tracking} ->
+  IO.inspect(tracking)  # %UmaDb.V1.TrackingInfo{} or nil
+end)
+```
+
+Through the facade it arrives as a plain map:
+
+```elixir
+{:ok, stream} = MyApp.DB.read(channel)
+
+Enum.each(stream, fn %UmaDbClient.Event{tracking_info: tracking} ->
+  IO.inspect(tracking)  # %{source: "projection:orders", position: 41} or nil
+end)
+```
+
 ## Data Types
 
 All types are the generated `UmaDb.V1.*` structs. `UmaDbClient.Builder` provides
@@ -369,8 +392,8 @@ constructors, but you can always build the structs directly.
 | Type | Fields | Builder |
 | --- | --- | --- |
 | `UmaDb.V1.Event` | `event_type`, `tags`, `data` (bytes), `uuid` (valid UUID or `""`), `metadata` | `Builder.event/1` |
-| `UmaDb.V1.SequencedEvent` | `position`, `event` | — (returned by reads) |
-| `UmaDbClient.Event` | `position`, `type`, `tags`, `data` (decoded), `uuid`, `metadata` (map) | — (returned by facade reads) |
+| `UmaDb.V1.SequencedEvent` | `position`, `event`, `tracking_info` | — (returned by reads) |
+| `UmaDbClient.Event` | `position`, `type`, `tags`, `data` (decoded), `uuid`, `tracking_info`, `metadata` (map) | — (returned by facade reads) |
 | `UmaDb.V1.Query` | `items` — empty matches all events | `Builder.query/1` |
 | `UmaDb.V1.QueryItem` | `types` (OR), `tags` (AND) | `Builder.query_item/2` |
 | `UmaDb.V1.AppendCondition` | `fail_if_events_match`, `after` | `Builder.append_condition/1` |

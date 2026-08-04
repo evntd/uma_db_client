@@ -183,6 +183,28 @@ defmodule UmaDbClientTest do
                Enum.to_list(stream)
     end
 
+    test "tracking info becomes a map with atom keys" do
+      raw = FunDB.event(type: "Foo", data: %{a: 1})
+
+      sequenced = %V1.SequencedEvent{
+        position: 3,
+        event: raw,
+        tracking_info: %V1.TrackingInfo{source: "projection:orders", position: 7}
+      }
+
+      {:ok, stream} = UmaDbClient.__decode_stream__({:ok, [sequenced]}, &Jason.decode!/1)
+
+      assert [%UmaDbClient.Event{tracking_info: %{source: "projection:orders", position: 7}}] =
+               Enum.to_list(stream)
+    end
+
+    test "absent tracking info is nil" do
+      raw = FunDB.event(type: "Foo", data: %{a: 1})
+      {:ok, stream} = UmaDbClient.__decode_stream__({:ok, [sequenced(raw)]}, &Jason.decode!/1)
+
+      assert [%UmaDbClient.Event{tracking_info: nil}] = Enum.to_list(stream)
+    end
+
     test "a set uuid is preserved" do
       uuid = "550e8400-e29b-41d4-a716-446655440000"
       raw = FunDB.event(type: "Foo", data: %{a: 1}, uuid: uuid)
@@ -309,6 +331,26 @@ defmodule UmaDbClientTest do
       assert decoded.start == 5
       assert decoded.backwards == true
       assert decoded.limit == 100
+    end
+
+    test "SequencedEvent round-trips tracking_info (added in umadb 0.7.0)" do
+      sequenced = %V1.SequencedEvent{
+        position: 5,
+        event: Builder.event(type: "Foo", data: "d"),
+        tracking_info: %V1.TrackingInfo{source: "projection:orders", position: 4}
+      }
+
+      decoded = sequenced |> V1.SequencedEvent.encode() |> V1.SequencedEvent.decode()
+
+      assert decoded.position == 5
+      assert decoded.tracking_info == %V1.TrackingInfo{source: "projection:orders", position: 4}
+    end
+
+    test "SequencedEvent without tracking_info decodes to nil" do
+      sequenced = %V1.SequencedEvent{position: 1, event: Builder.event(type: "Foo")}
+      decoded = sequenced |> V1.SequencedEvent.encode() |> V1.SequencedEvent.decode()
+
+      assert decoded.tracking_info == nil
     end
 
     test "HeadRequest encodes and decodes (empty message)" do

@@ -11,6 +11,9 @@ defmodule UmaDbClient.Event do
   - `metadata` is a plain map instead of a list of `UmaDb.V1.MetadataEntry`
     structs.
   - `uuid` is `nil` when the event carries no identifier, rather than `""`.
+  - `tracking_info` is the cursor recorded alongside the append, as a
+    `%{source: String.t(), position: non_neg_integer()}` map, or `nil` when the
+    event was appended without one.
 
   `UmaDbClient.read/2` and `UmaDbClient.subscribe/2` are unaffected — they
   continue to return `UmaDb.V1.SequencedEvent` structs.
@@ -18,7 +21,9 @@ defmodule UmaDbClient.Event do
 
   alias UmaDb.V1
 
-  defstruct [:position, :type, :data, :uuid, tags: [], metadata: %{}]
+  defstruct [:position, :type, :data, :uuid, :tracking_info, tags: [], metadata: %{}]
+
+  @type tracking_info :: %{source: String.t(), position: non_neg_integer()}
 
   @type t :: %__MODULE__{
           position: non_neg_integer() | nil,
@@ -26,6 +31,7 @@ defmodule UmaDbClient.Event do
           tags: [String.t()],
           data: term(),
           uuid: String.t() | nil,
+          tracking_info: tracking_info() | nil,
           metadata: %{String.t() => String.t()}
         }
 
@@ -40,16 +46,24 @@ defmodule UmaDbClient.Event do
   without a payload readable.
   """
   @spec from_sequenced(V1.SequencedEvent.t(), term()) :: t()
-  def from_sequenced(%V1.SequencedEvent{position: position, event: event}, decode) do
+  def from_sequenced(%V1.SequencedEvent{} = sequenced, decode) do
+    %V1.SequencedEvent{position: position, event: event, tracking_info: tracking_info} = sequenced
+
     %__MODULE__{
       position: position,
       type: event.event_type,
       tags: event.tags,
       data: decode_data(decode, event.data),
       uuid: presence(event.uuid),
+      tracking_info: tracking_info(tracking_info),
       metadata: Map.new(event.metadata, fn %V1.MetadataEntry{key: k, value: v} -> {k, v} end)
     }
   end
+
+  defp tracking_info(nil), do: nil
+
+  defp tracking_info(%V1.TrackingInfo{source: source, position: position}),
+    do: %{source: source, position: position}
 
   defp decode_data(_decode, data) when data in [nil, ""], do: nil
   defp decode_data(nil, data), do: data
