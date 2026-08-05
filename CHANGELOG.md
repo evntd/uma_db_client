@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.7.2] - 2026-08-04
+## [0.7.3] - 2026-08-05
 
 ### Added
 
@@ -52,9 +52,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The new `:uuid` option makes idempotent conditional appends reachable from the
   builder; previously it required constructing a `%UmaDb.V1.Event{}` by hand.
 
-- Track `umadb-proto` 0.7.2, up from 0.6.4. The only schema change in that range
+- Track `umadb-proto` 0.7.3, up from 0.6.4. The only schema change in that range
   is the `SequencedEvent.tracking_info` field noted above, introduced in 0.7.0;
-  0.7.1 and 0.7.2 are byte-identical to it.
+  0.7.1 through 0.7.3 are byte-identical to it.
 
 ### Fixed
 
@@ -91,6 +91,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Build and publish GitHub Actions workflows.
 - MIT license.
 
-[0.7.2]: https://github.com/evntd/uma_db_client/compare/v0.6.7...v0.7.2
+[0.7.3]: https://github.com/evntd/uma_db_client/compare/v0.6.7...v0.7.3
 [0.6.7]: https://github.com/evntd/uma_db_client/compare/v0.6.4...v0.6.7
 [0.6.4]: https://github.com/evntd/uma_db_client/releases/tag/v0.6.4
