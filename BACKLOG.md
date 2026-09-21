@@ -3,6 +3,12 @@
 Findings from a read of the repository at v0.7.7 on 2026-09-21. Nothing here is
 fixed; this is the list to work from.
 
+**Revised 2026-09-21, after cutting v0.7.8.** Running the suite during that
+release disproved items 1 and 3, which were the two ranked "do first." Both are
+corrected below rather than deleted, since the reasoning that produced them is
+worth not repeating. See **Corrections** immediately below before working from
+the table.
+
 Ranked by what it costs against what it buys, not by severity alone. The top
 three are cheap and unblock the rest — in particular, **item 1 is a one-word
 change and nothing else on this list can be verified until it lands.**
@@ -17,16 +23,51 @@ release, since the repo is private and the package is public. `mix hex.build`
 prints the file list it would publish. If it turns up there, either add an
 explicit `files:` to `package/0` or move this file out of the repository root.
 
+## Corrections, 2026-09-21
+
+Three things in the first draft of this file were wrong, and one window closed.
+
+**Item 1 was wrong. The test suite is not skipped.** `mix test` reports
+`40 passed (2 doctests, 38 tests), 4 skipped`. The `@moduletag :skip` on line
+364 reaches only the four integration tests below it. The file has 38 `test`
+blocks above that line and 4 below, and everything above it runs.
+
+The reasoning that produced the error: ExUnit reads `@moduletag` in two places.
+`ExUnit.Case.register_test` reads it as each test is expanded, so per-test tags
+depend on position; `__before_compile__` reads the final accumulated value for
+the module's own tags, which is what `setup_all` sees. "Module tags are
+module-scoped" is true of the second and false of the first, and it is the
+first that decides whether a test runs. The first draft reasoned from
+documented semantics and never ran the command.
+
+**Item 3 was wrong, and follows from item 1.** `CLAUDE.md:24` describes the
+tests as "unit tests (no server) + integration tests tagged `:skip`." That is
+an accurate description of what happens. No edit needed; item 3 is withdrawn.
+
+**The `--include` claim was wrong too.** `mix test --include skip` does run
+them: `ExUnit.Filters.eval/4` checks whether the skip tag was named explicitly
+in `--include` before skipping. Verified: `40/44 passed`, the four failing only
+because nothing was listening. The command in the line-363 comment is still
+broken, but for the simpler reason that there is no `:integration` tag.
+
+**0.7.8 has shipped, carrying none of items 4, 5 or 6.** Tagged 2026-09-21,
+five files, 15 insertions, 6 deletions, a pure version alignment. That closes
+the window item 4 argued for. Its recommendation was to fold the `grpc`
+widening **into** 0.7.8 precisely to avoid "a 0.7.9 that claims to target a
+UmaDB version that does not exist," and that is now the situation to decide
+from. The "Ship with 0.7.8" section below is retitled but its contents are
+unchanged and still unshipped.
+
 ## Summary
 
 | # | Item | Effort | Ship with |
 | --- | --- | --- | --- |
-| 1 | The entire test suite is skipped | one word | now |
+| 1 | ~~The entire test suite is skipped~~ **wrong, see Corrections.** The integration tests cannot pass as written | ~1 hour | now |
 | 2 | `:jason` is used but undeclared | 1 line | now |
-| 3 | `CLAUDE.md` misdescribes the test setup | 1 line | now |
-| 4 | Decide the `grpc ~> 1.0` numbering question | a decision, then ~1 hour | 0.7.8 |
-| 5 | HexDocs has no "view source" links | 2 lines | 0.7.8 |
-| 6 | Stale `umadb_client-*.tar` in `.gitignore` | 1 line | 0.7.8 |
+| 3 | ~~`CLAUDE.md` misdescribes the test setup~~ **withdrawn, it is accurate** | none | — |
+| 4 | Decide the `grpc ~> 1.0` numbering question | a decision, then ~1 hour | 0.7.9 |
+| 5 | HexDocs has no "view source" links | 2 lines | 0.7.9 |
+| 6 | Stale `umadb_client-*.tar` in `.gitignore` | 1 line | 0.7.9 |
 | 7 | `read/2` still offers the deprecated `:subscribe` | 3 lines, mildly breaking | 0.8.0 |
 | 8 | Mid-stream errors destroy the server's status code | ~half a day | 0.8.0 |
 | 9 | No per-call timeout, deadline or metadata | ~half a day, API change | 0.8.0 |
@@ -36,6 +77,8 @@ explicit `files:` to `package/0` or move this file out of the repository root.
 | 13 | `:raw_data` is rejected by the function its docs point at | ~1 hour | 0.8.0 |
 | 14 | README's application setup is wrong for grpc 1.0 | ~1 hour, docs only | with 4 |
 | 15 | The CHANGELOG disagrees with the git tags | ~1 hour, docs only | anytime |
+| 19 | 30 advisories in the committed `mix.lock`; one is a single command | 1 command, then a decision | now |
+| 20 | The line-363 comment documents a command that cannot work | 1 line | now |
 
 Three more items are not in the table because they need no work. Item 16 was
 checked and is fine, recorded so it is not checked again. Items 17 and 18 are
@@ -45,46 +88,43 @@ outside this repo: not this repo's to fix, but this repo's problem.
 
 ## Do these first
 
-### 1. The entire test suite is skipped
+### 1. The integration tests cannot pass as written
 
-`test/uma_db_client_test.exs:364`
+`test/uma_db_client_test.exs:364-395`, `test/test_helper.exs`
+
+**The original item here was wrong** — see Corrections. The tag does what was
+intended, and `mix test` runs 38 unit tests and 2 doctests. What is actually
+broken is the four tests it skips.
+
+Turn them on and they fail before reaching the network, on the `grpc 0.11.5`
+the lock resolves:
+
+```
+$ mix test --include skip
+** (RuntimeError) GRPC.Client.Supervisor is not running. Please ensure it is
+started as part of your application's supervision tree
+Result: 40/44 passed (2/2 doctests, 38/42 tests)
+```
+
+`test/test_helper.exs` is one line, `ExUnit.start()`, and nothing anywhere
+starts that supervisor. So these tests have never passed and could not have:
+"run them by hand before a release" was never advice anyone could follow.
+
+**Fix:** start it in `test/test_helper.exs`:
 
 ```elixir
-@moduletag :skip
-describe "live server" do
+{:ok, _} = DynamicSupervisor.start_link(strategy: :one_for_one, name: GRPC.Client.Supervisor)
+ExUnit.start()
 ```
 
-`@moduletag` is module-scoped in ExUnit regardless of where it appears in the
-module body. Placed here it reads as though it scopes the `describe` block
-beneath it; it does not. It tags **all 42 tests plus the `doctest
-UmaDbClient.Builder` on line 7** — every assertion in the repository.
+Worth pairing with item 4. grpc 1.0 removed `GRPC.Client.Supervisor` and starts
+its own client application, so the bump makes this failure disappear on its own
+and the `test_helper` line becomes dead. Doing item 4 first means writing this
+twice; doing it after means the integration tests stay unrunnable until then.
+Either is defensible, but decide it rather than discover it.
 
-Both workflows run `mix test`. `build.yml` gates pull requests and pushes to
-`main`; `publish.yml` gates `mix hex.publish`. Neither asserts anything today,
-and Hex releases are immutable.
-
-**Fix:** `@moduletag :skip` → `@describetag :skip`.
-
-Then expect to spend a little time on whatever the 42 tests turn up. They have
-never run in CI, so treat a first green run as unverified until seen.
-
-Note also that the comment on line 363 cannot work as written:
-
-```
-# Run with: UMADB_TARGET=localhost:50051 mix test --include integration
-```
-
-There is no `:integration` tag anywhere in the repo, and ExUnit treats `:skip`
-specially — a skipped test is reported skipped regardless of `--include` and
-`--exclude`, so even the right tag name would not turn these on. If the
-integration tests should be runnable on demand, they need a real tag:
-
-```elixir
-@describetag :integration
-```
-
-plus `ExUnit.configure(exclude: [:integration])` in `test/test_helper.exs`, at
-which point `mix test --include integration` does what the comment claims.
+Then expect to spend time on whatever the four turn up against a real server.
+They have never executed.
 
 ### 2. `:jason` is used but undeclared
 
@@ -95,26 +135,99 @@ is not in `deps/0`. It resolves only because `grpc` 0.11.5 declares it as a
 non-optional dependency.
 
 That is a latent break, and item 4 is what would trigger it: the grpc 1.0 line
-restructured its dependencies substantially. With the suite skipped, it would
-break silently.
+restructured its dependencies substantially. The tests and doctests that use it
+do run, so the break would at least be loud rather than silent.
 
 **Fix:** `{:jason, "~> 1.4", only: [:dev, :test]}`.
 
-### 3. `CLAUDE.md` misdescribes the test setup
+### 3. ~~`CLAUDE.md` misdescribes the test setup~~ — withdrawn
 
 `CLAUDE.md:24` reads:
 
 > `test/` — ExUnit tests; unit tests (no server) + integration tests tagged `:skip`
 
-That is the intent, and it is the sentence a reader checks when they wonder
-whether the suite means anything. Correct it when item 1 lands.
+This was listed as wrong on the strength of item 1. Item 1 was wrong, so this
+sentence is right: the unit tests run, the integration tests are tagged `:skip`,
+and that is exactly what happens. **No change needed.** Kept here so the next
+reader does not rediscover it and "fix" an accurate line.
 
 ---
 
-## Ship with 0.7.8
+### 19. 30 advisories in the committed `mix.lock`, one of them a single command
+
+`mix hex.audit` exits 1 with 30 advisories across eight packages. Measured
+2026-09-21.
+
+`grpc 0.11.5` carries **EEF-CVE-2026-48853 (CRITICAL)**, RCE and DoS via unsafe
+Erlang term deserialization, plus three highs. `protobuf 0.16.0`, `mint`,
+`cowlib`, `gun`, `cowboy` and `hpax` account for the rest; most arrive as
+non-optional dependencies of grpc 0.11.5 whether or not a line of them is
+called.
+
+Scope this correctly before reacting. **A library's `mix.lock` does not reach
+its consumers** — Hex's default file set does not ship it, and `package/0` sets
+no `:files` key. What constrains a consumer is the `grpc ~> 0.11` requirement,
+which is item 4. The exposure here is development and CI: both workflows
+restore this lock and build against it, so the only tree this library is ever
+tested against is one no consumer runs.
+
+**The protobuf one is free.** `protobuf 0.17.0` clears GHSA-rv48-qqj5-crxg and
+is already admitted by the existing `~> 0.16` requirement, so it needs no
+`mix.exs` change:
+
+```
+mix deps.update protobuf     # 0.16.0 => 0.17.0, and jason 1.4.4 => 1.4.5
+```
+
+Verified in a scratch copy on 2026-09-21: compiles clean, `mix test` still
+gives `40 passed, 4 skipped`, and the audit drops to 29 with no protobuf entry.
+
+One caveat worth recording, because it looks like a contradiction. grpc 0.11.5
+still calls `Protobuf.Decoder.decode/2`, which 0.17.0 no longer defines (only
+`decode/3`). Both call sites are off this library's path —
+`deps/grpc/lib/grpc/codec/web_text.ex:27` and
+`deps/grpc/lib/grpc/protoc/cli.ex:47` — and `lib/` references neither
+`WebText` nor `Protobuf.Decoder`. Safe here; would not be for a gRPC-Web
+consumer.
+
+`grpc` itself reports `Update not possible`, blocked by the requirement. That
+is item 4, not a lock refresh.
+
+### 20. The line-363 comment documents a command that cannot work
+
+`test/uma_db_client_test.exs:363`
+
+```
+# Run with: UMADB_TARGET=localhost:50051 mix test --include integration
+```
+
+There is no `:integration` tag anywhere in the repo. The word appears twice,
+both incidental: here, and as the string `"test:integration"` in an event's
+tags on line 379. `--include integration` matches nothing.
+
+The command that works today is `mix test --include skip`.
+
+**Fix:** either correct the comment to say `--include skip`, or give the block
+a real tag, which reads better and makes `mix test` alone do the right thing:
+
+```elixir
+@describetag :integration
+```
+
+plus `ExUnit.configure(exclude: [:integration])` in `test/test_helper.exs`, at
+which point the comment becomes true as written. Pairs naturally with item 1,
+which edits the same two files.
+
+---
+
+## Ship with the next release, whatever it is numbered
+
+**These missed 0.7.8, which shipped on 2026-09-21 as a pure alignment bump:
+five files, 15 insertions, 6 deletions.** Item 4's numbering argument now has
+to be made about 0.7.9 instead; see Corrections.
 
 The alignment bump itself is five files and about fifteen insertions, per the
-procedure in `CLAUDE.md`. The items below cost almost nothing extra once the
+procedure in `CLAUDE.md`. The items below cost almost nothing extra once a
 release is already open.
 
 UmaDB 0.7.8 shipped upstream on 2026-08-19. Worth noting that this repo has no
@@ -184,7 +297,7 @@ Same rename fossil as the git URL in item 17.
 
 ---
 
-## Needs a design decision, so 0.8.0 rather than 0.7.8
+## Needs a design decision, so 0.8.0 rather than a patch release
 
 Items 7 through 13 change behavior or API. Grouping them into one minor release
 is cheaper than dribbling them out, and 0.8.0 is the natural home given the
