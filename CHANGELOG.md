@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.13] - 2026-11-27
+
+### Changed
+
+- Track `umadb-proto` 0.7.13. The proto is byte-identical to 0.7.8 and unchanged
+  since 0.7.0, so there are no wire or public-API changes; this release only
+  aligns the client version with the latest UmaDB.
+- UmaDB 0.7.12 changed how the server computes `ReadResponse.head` when `start`,
+  `limit` or `backwards` are used, so that it is always safe as an append
+  condition's `after`. This client still discards `ReadResponse.head`, so the
+  change has no effect here.
+
 ## [0.7.8] - 2026-09-21
 
 ### Changed
@@ -124,6 +136,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Build and publish GitHub Actions workflows.
 - MIT license.
 
+[0.7.13]: https://github.com/evntd/uma_db_client/compare/v0.7.8...v0.7.13
 [0.7.8]: https://github.com/evntd/uma_db_client/compare/v0.7.7...v0.7.8
 [0.7.7]: https://github.com/evntd/uma_db_client/compare/v0.7.5...v0.7.7
 [0.7.5]: https://github.com/evntd/uma_db_client/compare/v0.7.4...v0.7.5
