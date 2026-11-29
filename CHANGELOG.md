@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.7.16] - Unreleased
+## [0.7.16] - 2026-11-28
 
 ### Changed
 
@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `{:error, {:failed_precondition, message}}`. Every other error, from
   `append/3` or any other function, is unchanged. The new shapes are typed as
   `t:UmaDbClient.append_error/0`.
+
+- Track `umadb-proto` 0.7.16. The proto is byte-identical to 0.7.15 and unchanged
+  since 0.7.0, so there are no wire changes. Upstream 0.7.16 changes are
+  confined to server startup and shutdown.
 
 ### Fixed
 

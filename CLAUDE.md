@@ -16,7 +16,7 @@ mix docs             # generate ExDoc documentation
 
 ## Architecture
 
-`uma_db_client` is an Elixir Hex package (v0.7.15, requires Elixir ~> 1.18) — a gRPC client library for UmaDB's DCB service. Depends on `:grpc ~> 0.11` and `:protobuf ~> 0.16`. The package version mirrors the UmaDB / `umadb-proto` version it targets.
+`uma_db_client` is an Elixir Hex package (v0.7.16, requires Elixir ~> 1.18) — a gRPC client library for UmaDB's DCB service. Depends on `:grpc ~> 0.11` and `:protobuf ~> 0.16`. The package version mirrors the UmaDB / `umadb-proto` version it targets.
 
 - `lib/uma_db_client.ex` — root `UmaDbClient` module; public API wrapping `UmaDb.V1.DCB.Stub`
 - `lib/uma_db_client/builder.ex` — `UmaDbClient.Builder` convenience constructors
@@ -31,7 +31,7 @@ Elixir conventions in use: `@moduledoc`/`@doc` with embedded `iex>` doctest exam
 
 **Read this before regenerating.** The committed file is hand-maintained to use `UmaDb.V1.*` module names, but the current `protoc-gen-elixir` (0.16.0) emits `Umadb.V1.*` (lowercase `d`) and reformats the entire file. A raw regen therefore renames every module and breaks `lib/uma_db_client.ex`, `lib/uma_db_client/builder.ex`, and the tests. After regenerating you must re-apply the `Umadb` → `UmaDb` capitalization throughout.
 
-The proto changes rarely, so a version bump often needs only the header comment on line 1 updated — but **always diff the new proto against the vendored one first**. History so far: byte-identical from 0.6.4 through 0.6.15, then **0.7.0 added `SequencedEvent.tracking_info`** (field 3, `optional TrackingInfo`); 0.7.1 through 0.7.15 are identical to 0.7.0.
+The proto changes rarely, so a version bump often needs only the header comment on line 1 updated — but **always diff the new proto against the vendored one first**. History so far: byte-identical from 0.6.4 through 0.6.15, then **0.7.0 added `SequencedEvent.tracking_info`** (field 3, `optional TrackingInfo`); 0.7.1 through 0.7.16 are identical to 0.7.0.
 
 When a change is small like that, hand-edit the vendored file rather than regenerating — it avoids the module renaming described above. Copy the style of a neighbouring field.
 
@@ -50,7 +50,7 @@ When a change is small like that, hand-edit the vendored file rather than regene
 1. Fetch the target proto version from crates.io and extract it:
 
    ```bash
-   VERSION=0.7.15
+   VERSION=0.7.16
    curl -sSL "https://crates.io/api/v1/crates/umadb-proto/${VERSION}/download" \
      -H "User-Agent: umadb-client-dev" -o "/tmp/umadb-proto-${VERSION}.crate"
    tar xzf "/tmp/umadb-proto-${VERSION}.crate" -C /tmp
