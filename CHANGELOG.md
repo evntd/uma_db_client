@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.7.15] - 2026-11-28
+## [0.7.16] - Unreleased
 
 ### Changed
 
@@ -29,15 +29,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `{:error, {:failed_precondition, message}}`. Every other error, from
   `append/3` or any other function, is unchanged. The new shapes are typed as
   `t:UmaDbClient.append_error/0`.
-- Track `umadb-proto` 0.7.15. The proto is byte-identical to 0.7.14 and unchanged
-  since 0.7.0, so there are no wire changes. Upstream 0.7.15 changes are
-  confined to UmaDB's own Rust and Python clients.
 
 ### Fixed
 
 - The integration tests can now run: `test/test_helper.exs` starts the
   `GRPC.Client.Supervisor` that grpc 0.11 requires, and the comment above them
   gives the working command, `mix test --include skip`.
+
+## [0.7.15] - 2026-11-28
+
+### Changed
+
+- Track `umadb-proto` 0.7.15. The proto is byte-identical to 0.7.14 and unchanged
+  since 0.7.0, so there are no wire or public-API changes; this release only
+  aligns the client version with the latest UmaDB. Upstream 0.7.15 changes are
+  confined to UmaDB's own Rust and Python clients.
 
 ## [0.7.14] - 2026-11-28
 
@@ -178,6 +184,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Build and publish GitHub Actions workflows.
 - MIT license.
 
+[0.7.16]: https://github.com/evntd/uma_db_client/compare/v0.7.15...v0.7.16
 [0.7.15]: https://github.com/evntd/uma_db_client/compare/v0.7.14...v0.7.15
 [0.7.14]: https://github.com/evntd/uma_db_client/compare/v0.7.13...v0.7.14
 [0.7.13]: https://github.com/evntd/uma_db_client/compare/v0.7.8...v0.7.13

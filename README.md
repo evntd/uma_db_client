@@ -444,7 +444,7 @@ These are recognized by parsing the server's message. The tracking source is
 taken verbatim from it, so sources containing quotes, spaces or newlines are
 reported correctly. Every other error from `append/3` is returned unchanged.
 
-> **Changed in 0.7.15.** Earlier versions returned both refusals as
+> **Changed in 0.7.16.** Earlier versions returned both refusals as
 > `%GRPC.RPCError{status: 9}`. Code matching that from `append/3` must switch to
 > the shapes above.
 
