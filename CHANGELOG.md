@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.15] - 2026-11-28
+
+### Changed
+
+- Track `umadb-proto` 0.7.15. The proto is byte-identical to 0.7.14 and unchanged
+  since 0.7.0, so there are no wire or public-API changes; this release only
+  aligns the client version with the latest UmaDB. Upstream 0.7.15 changes are
+  confined to UmaDB's own Rust and Python clients.
+
 ## [0.7.14] - 2026-11-28
 
 ### Changed
@@ -144,6 +153,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Build and publish GitHub Actions workflows.
 - MIT license.
 
+[0.7.15]: https://github.com/evntd/uma_db_client/compare/v0.7.14...v0.7.15
 [0.7.14]: https://github.com/evntd/uma_db_client/compare/v0.7.13...v0.7.14
 [0.7.13]: https://github.com/evntd/uma_db_client/compare/v0.7.8...v0.7.13
 [0.7.8]: https://github.com/evntd/uma_db_client/compare/v0.7.7...v0.7.8
