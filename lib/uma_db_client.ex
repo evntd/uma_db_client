@@ -49,6 +49,17 @@ defmodule UmaDbClient do
   @type channel :: GRPC.Channel.t()
   @type position :: non_neg_integer()
 
+  @typedoc """
+  Why `append/3` failed. See `append/3`'s "Errors" section.
+  """
+  @type append_error ::
+          {:append_condition_failed, %{position: position()}}
+          | {:tracking_not_increasing,
+             %{source: String.t(), position: position(), current: position()}}
+          | {:failed_precondition, String.t() | nil}
+          | GRPC.RPCError.t()
+          | term()
+
   @doc """
   Generates a client facade with payload encoding and decoding configured.
 
@@ -170,8 +181,31 @@ defmodule UmaDbClient do
 
   - `:condition` — an `UmaDb.V1.AppendCondition` struct for optimistic concurrency
   - `:tracking_info` — an `UmaDb.V1.TrackingInfo` struct to update a tracking cursor
+
+  ## Errors
+
+  The server refuses an append with gRPC status 9 (`FAILED_PRECONDITION`) for
+  two different reasons. `append/3` tells them apart:
+
+  - `{:error, {:append_condition_failed, %{position: position}}}` — the
+    `:condition` matched an event, at `position`. Usually a concurrent writer:
+    re-read, decide again, and retry.
+  - `{:error, {:tracking_not_increasing, %{source: source, position: position, current: current}}}`
+    — the `:tracking_info` position was not strictly greater than the cursor's
+    `current` value. Retrying changes nothing: the cursor is already at or past
+    `position`, usually because this work was already done. Neither the events
+    nor the cursor were written.
+  - `{:error, {:failed_precondition, message}}` — any other status-9 refusal,
+    with the server's message, for wording this client does not recognize.
+
+  Every other failure is returned unchanged, typically as a `GRPC.RPCError`.
+
+  The two refusals are recognized by parsing the server's message. The tracking
+  source is taken verbatim from it, so sources containing quotes, spaces or
+  newlines are reported correctly.
   """
-  @spec append(channel(), [V1.Event.t()], keyword()) :: {:ok, position()} | {:error, term()}
+  @spec append(channel(), [V1.Event.t()], keyword()) ::
+          {:ok, position()} | {:error, append_error()}
   def append(channel, events, opts \\ []) do
     request = %V1.AppendRequest{
       events: events,
@@ -181,9 +215,40 @@ defmodule UmaDbClient do
 
     case Stub.append(channel, request) do
       {:ok, %V1.AppendResponse{position: pos}} -> {:ok, pos}
-      {:error, _} = err -> err
+      {:error, reason} -> {:error, __append_error__(reason)}
     end
   end
+
+  @condition_failed ~r/\Aintegrity error: condition failed: matching event at position (\d+)\z/
+  @tracking_not_increasing ~r/\Aintegrity error: condition failed: non-increasing tracking position for source '(.*)': (\d+) <= (\d+)\z/s
+
+  @doc false
+  @spec __append_error__(term()) :: append_error()
+  def __append_error__(%GRPC.RPCError{status: 9, message: message}) when is_binary(message) do
+    cond do
+      match = Regex.run(@condition_failed, message, capture: :all_but_first) ->
+        [position] = match
+        {:append_condition_failed, %{position: String.to_integer(position)}}
+
+      match = Regex.run(@tracking_not_increasing, message, capture: :all_but_first) ->
+        [source, position, current] = match
+
+        {:tracking_not_increasing,
+         %{
+           source: source,
+           position: String.to_integer(position),
+           current: String.to_integer(current)
+         }}
+
+      true ->
+        {:failed_precondition, message}
+    end
+  end
+
+  def __append_error__(%GRPC.RPCError{status: 9, message: message}),
+    do: {:failed_precondition, message}
+
+  def __append_error__(reason), do: reason
 
   @doc """
   Returns a lazy `Enumerable` of `UmaDb.V1.SequencedEvent` structs from the log.

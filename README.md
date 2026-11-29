@@ -196,9 +196,12 @@ case UmaDbClient.append(channel, [event], condition: condition) do
   {:ok, position} ->
     {:ok, position}
 
+  {:error, {:append_condition_failed, %{position: position}}} ->
+    # The condition matched an event at `position`: another writer got there first.
+    {:error, {:conflict, position}}
+
   {:error, reason} ->
-    # The condition matched — another writer got there first.
-    {:error, {:conflict, reason}}
+    {:error, reason}
 end
 ```
 
@@ -260,7 +263,7 @@ condition = Builder.append_condition(fail_if_events_match: query)
 ```
 
 Retrying with the same condition but a *different* `uuid` is treated as a genuine
-conflict and fails with an integrity error.
+conflict and fails with `{:error, {:append_condition_failed, %{position: _}}}`.
 
 ## Reading Events
 
@@ -362,6 +365,13 @@ tracking = Builder.tracking_info("projection:orders", source_position)
   UmaDbClient.append(channel, [event], tracking_info: tracking)
 ```
 
+The server accepts a tracking position only if it is **strictly greater** than
+the cursor's current value. An equal or lower one is refused atomically (neither
+the events nor the cursor are written) with
+`{:error, {:tracking_not_increasing, %{source: source, position: position, current: current}}}`.
+Retrying will not help: the cursor is already at or past `position`, which
+usually means this work was already done, so treat it as settled.
+
 Since UmaDB 0.7.0 the cursor recorded with an append is also returned when the
 event is read back, so a consumer can see which upstream position an event was
 committed with:
@@ -405,11 +415,38 @@ All API functions return `{:ok, result}` or `{:error, reason}`, where `reason` i
 typically a `GRPC.RPCError`:
 
 ```elixir
-case UmaDbClient.append(channel, [event], condition: condition) do
+case UmaDbClient.head(channel) do
   {:ok, position} -> {:ok, position}
   {:error, %GRPC.RPCError{status: status, message: message}} -> {:error, {status, message}}
 end
 ```
+
+`append/3` is the exception. The server refuses an append with status `9`
+(failed precondition) for two different reasons, and `append/3` returns a
+distinct error for each, typed as `t:UmaDbClient.append_error/0`:
+
+| Error | Meaning | Retry? |
+| --- | --- | --- |
+| `{:append_condition_failed, %{position: p}}` | The `:condition` matched an event at position `p` (usually a concurrent writer) | Yes: re-read, decide again |
+| `{:tracking_not_increasing, %{source: s, position: p, current: c}}` | The `:tracking_info` position `p` was not strictly greater than cursor `s`'s current value `c` | No: the cursor is already at or past `p` |
+| `{:failed_precondition, message}` | A status-9 refusal whose message this client does not recognize | Your call |
+
+```elixir
+case UmaDbClient.append(channel, events, condition: condition, tracking_info: tracking) do
+  {:ok, position} -> {:ok, position}
+  {:error, {:append_condition_failed, _}} -> :retry
+  {:error, {:tracking_not_increasing, _}} -> :already_done
+  {:error, reason} -> {:error, reason}
+end
+```
+
+These are recognized by parsing the server's message. The tracking source is
+taken verbatim from it, so sources containing quotes, spaces or newlines are
+reported correctly. Every other error from `append/3` is returned unchanged.
+
+> **Changed in 0.7.15.** Earlier versions returned both refusals as
+> `%GRPC.RPCError{status: 9}`. Code matching that from `append/3` must switch to
+> the shapes above.
 
 `read/2` and `subscribe/2` are the exception: they return `{:ok, stream}`
 immediately, but an error that occurs **mid-stream** is raised as a
@@ -423,11 +460,9 @@ rescue
 end
 ```
 
-Server-side failures are categorized by `UmaDb.V1.ErrorResponse.ErrorType` —
-`IO`, `SERIALIZATION`, `INTEGRITY`, `CORRUPTION`, `INTERNAL`, `AUTHENTICATION`,
-and `INVALID_ARGUMENT`. A failed append condition arrives as a `GRPC.RPCError`
-with status `9` (failed precondition) and a message beginning
-`integrity error: condition failed`, naming the event that matched.
+The vendored proto also defines `UmaDb.V1.ErrorResponse` and its `ErrorType`
+enum (`IO`, `SERIALIZATION`, `INTEGRITY`, and so on). No RPC returns them and
+this client never produces them; errors arrive as described above.
 
 ## Complete Example
 
@@ -463,7 +498,8 @@ else
 
   case UmaDbClient.append(channel, [event], condition: condition) do
     {:ok, position} -> {:ok, position}
-    {:error, reason} -> {:error, {:conflict, reason}}
+    {:error, {:append_condition_failed, _}} -> {:error, :conflict}
+    {:error, reason} -> {:error, reason}
   end
 end
 ```

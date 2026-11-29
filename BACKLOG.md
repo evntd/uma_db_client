@@ -62,7 +62,7 @@ unchanged and still unshipped.
 
 | # | Item | Effort | Ship with |
 | --- | --- | --- | --- |
-| 1 | ~~The entire test suite is skipped~~ **wrong, see Corrections.** The integration tests cannot pass as written | ~1 hour | now |
+| 1 | ~~The integration tests cannot pass as written~~ **resolved in 0.7.15** | done | 0.7.15 |
 | 2 | `:jason` is used but undeclared | 1 line | now |
 | 3 | ~~`CLAUDE.md` misdescribes the test setup~~ **withdrawn, it is accurate** | none | — |
 | 4 | Decide the `grpc ~> 1.0` numbering question | a decision, then ~1 hour | 0.7.9 |
@@ -72,13 +72,13 @@ unchanged and still unshipped.
 | 8 | Mid-stream errors destroy the server's status code | ~half a day | 0.8.0 |
 | 9 | No per-call timeout, deadline or metadata | ~half a day, API change | 0.8.0 |
 | 10 | `ReadResponse.head` is discarded | needs a design decision | 0.8.0 |
-| 11 | The proto's error taxonomy is unused | needs a design decision | 0.8.0 |
+| 11 | ~~The proto's error taxonomy is unused~~ **resolved in 0.7.15:** append's precondition failures are normalized | done | 0.7.15 |
 | 12 | `:encode`/`:decode` are unvalidated, and the resolver is duplicated | ~2 hours | 0.8.0 |
 | 13 | `:raw_data` is rejected by the function its docs point at | ~1 hour | 0.8.0 |
 | 14 | README's application setup is wrong for grpc 1.0 | ~1 hour, docs only | with 4 |
 | 15 | The CHANGELOG disagrees with the git tags | ~1 hour, docs only | anytime |
 | 19 | 30 advisories in the committed `mix.lock`; one is a single command | 1 command, then a decision | now |
-| 20 | The line-363 comment documents a command that cannot work | 1 line | now |
+| 20 | ~~The line-363 comment documents a command that cannot work~~ **resolved in 0.7.15** | done | 0.7.15 |
 
 Three more items are not in the table because they need no work. Item 16 was
 checked and is fine, recorded so it is not checked again. Items 17 and 18 are
@@ -89,6 +89,12 @@ outside this repo: not this repo's to fix, but this repo's problem.
 ## Do these first
 
 ### 1. The integration tests cannot pass as written
+
+**Resolved in 0.7.15 (2026-11-28).** `test/test_helper.exs` starts
+`GRPC.Client.Supervisor`, as proposed below. All integration tests, the four
+originals and two new ones, pass against a real UmaDB 0.7.15 server with
+`UMADB_TARGET=host:port mix test --include skip`. The pairing with item 4 still
+applies: the grpc 1.0 bump makes that line dead.
 
 `test/uma_db_client_test.exs:364-395`, `test/test_helper.exs`
 
@@ -194,6 +200,9 @@ consumer.
 is item 4, not a lock refresh.
 
 ### 20. The line-363 comment documents a command that cannot work
+
+**Resolved in 0.7.15 (2026-11-28)** by correcting the comment to
+`--include skip`. The `@describetag :integration` alternative was not taken.
 
 `test/uma_db_client_test.exs:363`
 
@@ -368,6 +377,26 @@ Nothing downstream reads it today, so there is no pressure — but see item 16,
 where 0.7.8 starts setting it per chunk.
 
 ### 11. The proto's error taxonomy is unused
+
+**Resolved in 0.7.15 (2026-11-28): normalize, scoped to `append/3`'s status 9.**
+Two different refusals share status 9 and the `integrity error: condition
+failed` prefix, and callers need to tell them apart: a matched condition is
+retryable, a non-increasing tracking position is not (the cursor is already at
+or past it). `append/3` now parses the message and returns
+`{:append_condition_failed, %{position: _}}`,
+`{:tracking_not_increasing, %{source: _, position: _, current: _}}`, or
+`{:failed_precondition, message}` for status-9 wording it does not recognize.
+Every other error is unchanged.
+
+**What remains vestigial:** `UmaDb.V1.ErrorResponse` and `ErrorType` are still
+the response type of no RPC and are still referenced nowhere in `lib/`. The
+README no longer presents them as the categorization callers receive. Other
+statuses and the other four RPCs still return a bare `%GRPC.RPCError{}`;
+extending normalization there is open, and item 8 (mid-stream errors) is
+untouched.
+
+The original finding follows.
+
 
 `UmaDb.V1.ErrorResponse` and its `ErrorType` enum (`IO`, `SERIALIZATION`,
 `INTEGRITY`, `CORRUPTION`, `INTERNAL`, `AUTHENTICATION`, `INVALID_ARGUMENT`) are

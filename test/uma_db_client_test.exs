@@ -359,8 +359,92 @@ defmodule UmaDbClientTest do
     end
   end
 
+  describe "append/3 error normalization" do
+    defp rpc_error(status, message), do: %GRPC.RPCError{status: status, message: message}
+
+    test "a matched append condition becomes :append_condition_failed" do
+      err = rpc_error(9, "integrity error: condition failed: matching event at position 13")
+
+      assert UmaDbClient.__append_error__(err) ==
+               {:append_condition_failed, %{position: 13}}
+    end
+
+    test "a non-increasing tracking position becomes :tracking_not_increasing" do
+      err =
+        rpc_error(
+          9,
+          "integrity error: condition failed: non-increasing tracking position " <>
+            "for source 'track2_30722': 5 <= 5"
+        )
+
+      assert UmaDbClient.__append_error__(err) ==
+               {:tracking_not_increasing, %{source: "track2_30722", position: 5, current: 5}}
+    end
+
+    test "a lower tracking position reports both positions" do
+      err =
+        rpc_error(
+          9,
+          "integrity error: condition failed: non-increasing tracking position " <>
+            "for source 'orders': 4 <= 9"
+        )
+
+      assert UmaDbClient.__append_error__(err) ==
+               {:tracking_not_increasing, %{source: "orders", position: 4, current: 9}}
+    end
+
+    for source <- [
+          "it's a \"src\" with spaces",
+          "x': 1 <= 2",
+          "line\nbreak",
+          "ünï",
+          ""
+        ] do
+      test "the tracking source is taken verbatim: #{inspect(source)}" do
+        source = unquote(source)
+
+        err =
+          rpc_error(
+            9,
+            "integrity error: condition failed: non-increasing tracking position " <>
+              "for source '#{source}': 5 <= 5"
+          )
+
+        assert UmaDbClient.__append_error__(err) ==
+                 {:tracking_not_increasing, %{source: source, position: 5, current: 5}}
+      end
+    end
+
+    test "an unrecognized status-9 message becomes :failed_precondition" do
+      message = "integrity error: condition failed: something new"
+
+      assert UmaDbClient.__append_error__(rpc_error(9, message)) ==
+               {:failed_precondition, message}
+    end
+
+    test "a status-9 message with trailing text is not misread" do
+      message = "integrity error: condition failed: matching event at position 13 (and more)"
+
+      assert UmaDbClient.__append_error__(rpc_error(9, message)) ==
+               {:failed_precondition, message}
+    end
+
+    test "a status-9 error without a message becomes :failed_precondition" do
+      assert UmaDbClient.__append_error__(rpc_error(9, nil)) == {:failed_precondition, nil}
+    end
+
+    test "any other status is returned unchanged" do
+      err = rpc_error(14, "integrity error: condition failed: matching event at position 13")
+      assert UmaDbClient.__append_error__(err) == err
+    end
+
+    test "a non-RPCError reason is returned unchanged" do
+      assert UmaDbClient.__append_error__(:timeout) == :timeout
+    end
+  end
+
   # Integration tests require a running UmaDB server.
-  # Run with: UMADB_TARGET=localhost:50051 mix test --include integration
+  # Run with: UMADB_TARGET=localhost:50051 mix test --include skip
   @moduletag :skip
   describe "live server" do
     setup do
@@ -394,6 +478,34 @@ defmodule UmaDbClientTest do
 
     test "get_tracking_info/2 returns nil for unknown source", %{channel: channel} do
       assert {:ok, nil} = UmaDbClient.get_tracking_info(channel, "nonexistent-source")
+    end
+
+    test "append/3 with a stale :after gives :append_condition_failed", %{channel: channel} do
+      tag = "test:stale:#{System.unique_integer([:positive])}"
+      {:ok, pos} = UmaDbClient.append(channel, [Builder.event(type: "StaleTest", tags: [tag])])
+
+      query = Builder.query([Builder.query_item([], [tag])])
+      condition = Builder.append_condition(fail_if_events_match: query, after: pos - 1)
+
+      assert UmaDbClient.append(channel, [Builder.event(type: "StaleTest", tags: [tag])],
+               condition: condition
+             ) == {:error, {:append_condition_failed, %{position: pos}}}
+    end
+
+    test "append/3 refuses an equal or lower tracking position", %{channel: channel} do
+      source = "test:tracking '#{System.unique_integer([:positive])}' with spaces"
+      {:ok, _} = UmaDbClient.append(channel, [], tracking_info: Builder.tracking_info(source, 5))
+
+      assert UmaDbClient.append(channel, [], tracking_info: Builder.tracking_info(source, 5)) ==
+               {:error, {:tracking_not_increasing, %{source: source, position: 5, current: 5}}}
+
+      assert UmaDbClient.append(channel, [], tracking_info: Builder.tracking_info(source, 4)) ==
+               {:error, {:tracking_not_increasing, %{source: source, position: 4, current: 5}}}
+
+      assert {:ok, _} =
+               UmaDbClient.append(channel, [], tracking_info: Builder.tracking_info(source, 6))
+
+      assert {:ok, 6} = UmaDbClient.get_tracking_info(channel, source)
     end
   end
 end

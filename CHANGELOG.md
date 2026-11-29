@@ -9,10 +9,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** `append/3` now tells its two status-9 (`FAILED_PRECONDITION`)
+  refusals apart instead of returning a bare `GRPC.RPCError` for both. A matched
+  append condition is retryable; a non-increasing tracking position is not,
+  because the cursor is already at or past it. Callers matching
+  `%GRPC.RPCError{status: 9}` from `append/3` must change:
+
+  ```elixir
+  # Before
+  {:error, %GRPC.RPCError{status: 9, message: "integrity error: condition failed: matching event at position 13"}}
+  {:error, %GRPC.RPCError{status: 9, message: "integrity error: condition failed: non-increasing tracking position for source 'orders': 5 <= 5"}}
+
+  # After
+  {:error, {:append_condition_failed, %{position: 13}}}
+  {:error, {:tracking_not_increasing, %{source: "orders", position: 5, current: 5}}}
+  ```
+
+  A status-9 message the client does not recognize comes back as
+  `{:error, {:failed_precondition, message}}`. Every other error, from
+  `append/3` or any other function, is unchanged. The new shapes are typed as
+  `t:UmaDbClient.append_error/0`.
 - Track `umadb-proto` 0.7.15. The proto is byte-identical to 0.7.14 and unchanged
-  since 0.7.0, so there are no wire or public-API changes; this release only
-  aligns the client version with the latest UmaDB. Upstream 0.7.15 changes are
+  since 0.7.0, so there are no wire changes. Upstream 0.7.15 changes are
   confined to UmaDB's own Rust and Python clients.
+
+### Fixed
+
+- The integration tests can now run: `test/test_helper.exs` starts the
+  `GRPC.Client.Supervisor` that grpc 0.11 requires, and the comment above them
+  gives the working command, `mix test --include skip`.
 
 ## [0.7.14] - 2026-11-28
 
