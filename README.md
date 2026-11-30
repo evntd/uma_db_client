@@ -14,7 +14,7 @@ Add `uma_db_client` to your list of dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:uma_db_client, "~> 0.7.16"}
+    {:uma_db_client, "~> 0.7.17"}
   ]
 end
 ```
@@ -459,6 +459,13 @@ rescue
   e in GRPC.RPCError -> Logger.error("stream failed: #{e.message}")
 end
 ```
+
+A raised error's `status` is always `13` (internal); the server's own status and
+message survive only inside `message`. Since UmaDB 0.7.17, a server shutting
+down cancels active streams with an error instead of ending them quietly, so a
+`read/2` or `subscribe/2` stream that is interrupted by a shutdown now raises,
+with a message containing `cancelled by server`. Before 0.7.17 the stream simply
+ended, which made a truncated read look complete.
 
 The vendored proto also defines `UmaDb.V1.ErrorResponse` and its `ErrorType`
 enum (`IO`, `SERIALIZATION`, `INTEGRITY`, and so on). No RPC returns them and

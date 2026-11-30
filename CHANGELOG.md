@@ -5,6 +5,23 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.17] - 2026-11-29
+
+### Added
+
+- `UmaDb.V1.ErrorResponse.ErrorType` gains `:CANCELLED_BY_SERVER` (value 7),
+  tracking `umadb-proto` 0.7.17. No other proto changes.
+
+### Changed
+
+- Track UmaDB 0.7.17. A server that is shutting down now cancels active read
+  and subscribe streams with an error instead of ending them quietly. Through
+  this client that surfaces as a `GRPC.RPCError` raised while iterating, with
+  status `13` and a message containing `cancelled by server`. Code that
+  enumerates `read/2` or `subscribe/2` streams without rescuing will now crash
+  on a server shutdown, where before a read silently came back truncated and a
+  subscription silently ended. No client code changed.
+
 ## [0.7.16] - 2026-11-28
 
 ### Changed
@@ -188,6 +205,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Build and publish GitHub Actions workflows.
 - MIT license.
 
+[0.7.17]: https://github.com/evntd/uma_db_client/compare/v0.7.16...v0.7.17
 [0.7.16]: https://github.com/evntd/uma_db_client/compare/v0.7.15...v0.7.16
 [0.7.15]: https://github.com/evntd/uma_db_client/compare/v0.7.14...v0.7.15
 [0.7.14]: https://github.com/evntd/uma_db_client/compare/v0.7.13...v0.7.14

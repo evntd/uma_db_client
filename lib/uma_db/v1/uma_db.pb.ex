@@ -1,4 +1,4 @@
-# Generated from umadb-proto 0.7.16 proto/v1/umadb.proto (package umadb.v1)
+# Generated from umadb-proto 0.7.17 proto/v1/umadb.proto (package umadb.v1)
 # To regenerate:
 #   protoc --elixir_out=plugins=grpc:./lib \
 #          --proto_path=<path-to-proto-dir> \
@@ -14,6 +14,7 @@ defmodule UmaDb.V1.ErrorResponse.ErrorType do
   field(:INTERNAL, 4)
   field(:AUTHENTICATION, 5)
   field(:INVALID_ARGUMENT, 6)
+  field(:CANCELLED_BY_SERVER, 7)
 end
 
 defmodule UmaDb.V1.Event do

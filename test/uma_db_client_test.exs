@@ -353,6 +353,14 @@ defmodule UmaDbClientTest do
       assert decoded.tracking_info == nil
     end
 
+    test "ErrorType includes CANCELLED_BY_SERVER (added in umadb-proto 0.7.17)" do
+      assert V1.ErrorResponse.ErrorType.value(:CANCELLED_BY_SERVER) == 7
+      assert V1.ErrorResponse.ErrorType.key(7) == :CANCELLED_BY_SERVER
+
+      resp = %V1.ErrorResponse{message: "cancelled by server", error_type: :CANCELLED_BY_SERVER}
+      assert V1.ErrorResponse.decode(V1.ErrorResponse.encode(resp)) == resp
+    end
+
     test "HeadRequest encodes and decodes (empty message)" do
       req = %V1.HeadRequest{}
       assert V1.HeadRequest.decode(V1.HeadRequest.encode(req)) == req
