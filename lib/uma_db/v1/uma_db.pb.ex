@@ -1,4 +1,4 @@
-# Generated from umadb-proto 0.8.0 proto/v1/umadb.proto (package umadb.v1)
+# Generated from umadb-proto 0.8.1 proto/v1/umadb.proto (package umadb.v1)
 # To regenerate:
 #   protoc --elixir_out=plugins=grpc:./lib \
 #          --proto_path=<path-to-proto-dir> \
@@ -165,6 +165,17 @@ defmodule UmaDb.V1.ErrorResponse do
   )
 end
 
+defmodule UmaDb.V1.ServerInfoRequest do
+  use Protobuf, syntax: :proto3, protoc_gen_elixir_version: "0.12.0"
+end
+
+defmodule UmaDb.V1.ServerInfoResponse do
+  use Protobuf, syntax: :proto3, protoc_gen_elixir_version: "0.12.0"
+
+  field(:version, 1, type: :string)
+  field(:protocol_version, 2, type: :uint32, json_name: "protocolVersion")
+end
+
 defmodule UmaDb.V1.DCB.Service do
   use GRPC.Service, name: "umadb.v1.DCB", protoc_gen_elixir_version: "0.12.0"
 
@@ -173,6 +184,7 @@ defmodule UmaDb.V1.DCB.Service do
   rpc(:Append, UmaDb.V1.AppendRequest, UmaDb.V1.AppendResponse)
   rpc(:Head, UmaDb.V1.HeadRequest, UmaDb.V1.HeadResponse)
   rpc(:GetTrackingInfo, UmaDb.V1.TrackingRequest, UmaDb.V1.TrackingResponse)
+  rpc(:GetServerInfo, UmaDb.V1.ServerInfoRequest, UmaDb.V1.ServerInfoResponse)
 end
 
 defmodule UmaDb.V1.DCB.Stub do

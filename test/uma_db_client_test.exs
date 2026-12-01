@@ -361,6 +361,11 @@ defmodule UmaDbClientTest do
       assert V1.ErrorResponse.decode(V1.ErrorResponse.encode(resp)) == resp
     end
 
+    test "ServerInfoResponse round-trips (added in umadb-proto 0.8.1)" do
+      resp = %V1.ServerInfoResponse{version: "0.8.1", protocol_version: 2}
+      assert V1.ServerInfoResponse.decode(V1.ServerInfoResponse.encode(resp)) == resp
+    end
+
     test "HeadRequest encodes and decodes (empty message)" do
       req = %V1.HeadRequest{}
       assert V1.HeadRequest.decode(V1.HeadRequest.encode(req)) == req
@@ -396,6 +401,22 @@ defmodule UmaDbClientTest do
       assert log =~ ":start option is deprecated"
 
       assert capture_log(fn -> UmaDbClient.__read_request__(start: 3) end) == ""
+    end
+
+    test ":after falls back to an inclusive :start when the server lacks it" do
+      assert %V1.ReadRequest{start: 6, after: nil} =
+               UmaDbClient.__read_request__([after: 5], false)
+
+      assert %V1.ReadRequest{start: 4, after: nil, backwards: true} =
+               UmaDbClient.__read_request__([after: 5, backwards: true], false)
+
+      assert %V1.ReadRequest{start: 0, after: nil} =
+               UmaDbClient.__read_request__([after: 0, backwards: true], false)
+    end
+
+    test "the fallback leaves a deprecated :start alone" do
+      assert %V1.ReadRequest{start: 3, after: nil} =
+               UmaDbClient.__read_request__([start: 3], false)
     end
 
     test "passing both :after and :start raises" do
@@ -522,7 +543,7 @@ defmodule UmaDbClientTest do
       assert Enum.any?(events, &(&1.event.event_type == "ReadTestEvent"))
     end
 
-    test "read/2 :after is exclusive in the direction of travel (UmaDB 0.8.0+)", %{
+    test "read/2 :after is exclusive in the direction of travel, on any server", %{
       channel: channel
     } do
       tag = "test:after:#{System.unique_integer([:positive])}"
@@ -543,6 +564,18 @@ defmodule UmaDbClientTest do
       assert positions.(after: p2, limit: 2) == [p3, p4]
       assert positions.(after: p5) == []
       assert positions.(backwards: true, after: 0) == []
+    end
+
+    test "get_server_info/1 reports protocol version 2 or later (UmaDB 0.8.1+)", %{
+      channel: channel
+    } do
+      assert {:ok, %{version: version, protocol_version: protocol}} =
+               UmaDbClient.get_server_info(channel)
+
+      assert is_binary(version) and protocol >= 2
+
+      assert UmaDbClient.get_server_info(channel) ==
+               {:ok, %{version: version, protocol_version: protocol}}
     end
 
     test "get_tracking_info/2 returns nil for unknown source", %{channel: channel} do

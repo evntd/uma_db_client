@@ -51,6 +51,9 @@ defmodule UmaDbClient do
   @type channel :: GRPC.Channel.t()
   @type position :: non_neg_integer()
 
+  @typedoc "What `get_server_info/1` reports."
+  @type server_info :: %{version: String.t(), protocol_version: non_neg_integer()}
+
   @typedoc """
   Why `append/3` failed. See `append/3`'s "Errors" section.
   """
@@ -81,7 +84,8 @@ defmodule UmaDbClient do
     passing both raises `ArgumentError`.
   - `read/2` and `subscribe/2` — return a lazy stream of `UmaDbClient.Event`
     structs with `data` decoded via `:decode`.
-  - `connect/2`, `append/3`, `head/1`, `get_tracking_info/2` — delegate to this
+  - `connect/2`, `append/3`, `head/1`, `get_tracking_info/2`,
+    `get_server_info/1` — delegate to this
     module.
   - `query/1`, `query_item/2`, `append_condition/1`, `tracking_info/2` —
     delegate to `UmaDbClient.Builder`.
@@ -122,6 +126,7 @@ defmodule UmaDbClient do
       defdelegate append(channel, events, opts \\ []), to: UmaDbClient
       defdelegate head(channel), to: UmaDbClient
       defdelegate get_tracking_info(channel, source), to: UmaDbClient
+      defdelegate get_server_info(channel), to: UmaDbClient
 
       defdelegate query(items), to: UmaDbClient.Builder
       defdelegate query_item(types \\ [], tags \\ []), to: UmaDbClient.Builder
@@ -173,6 +178,54 @@ defmodule UmaDbClient do
       {:error, _} = err -> err
     end
   end
+
+  @doc """
+  Returns the server's version and gRPC protocol version.
+
+  `protocol_version` increases only when UmaDB's gRPC API changes: `1` is the
+  0.7.x API, `2` (UmaDB 0.8.1) adds `ReadRequest.after` and this RPC.
+
+  Servers older than 0.8.1 do not implement the RPC and give
+  `{:error, :not_implemented}`; treat that as protocol version 1.
+
+  The answer is cached per channel after the first successful or
+  `:not_implemented` reply, so later calls cost nothing. Other errors (the
+  server unreachable, say) are returned and not cached.
+  """
+  @spec get_server_info(channel()) :: {:ok, server_info()} | {:error, :not_implemented | term()}
+  def get_server_info(channel) do
+    key = server_info_key(channel)
+
+    case key && :persistent_term.get(key, nil) do
+      nil ->
+        result = fetch_server_info(channel)
+        if key && cacheable?(result), do: :persistent_term.put(key, result)
+        result
+
+      cached ->
+        cached
+    end
+  end
+
+  defp fetch_server_info(channel) do
+    case Stub.get_server_info(channel, %V1.ServerInfoRequest{}) do
+      {:ok, %V1.ServerInfoResponse{version: version, protocol_version: protocol_version}} ->
+        {:ok, %{version: version, protocol_version: protocol_version}}
+
+      {:error, %GRPC.RPCError{status: 12}} ->
+        {:error, :not_implemented}
+
+      {:error, _} = err ->
+        err
+    end
+  end
+
+  defp server_info_key(%{ref: ref}) when is_reference(ref), do: {__MODULE__, :server_info, ref}
+  defp server_info_key(_channel), do: nil
+
+  defp cacheable?({:ok, _}), do: true
+  defp cacheable?({:error, :not_implemented}), do: true
+  defp cacheable?(_), do: false
 
   @doc """
   Appends one or more events to the log.
@@ -267,7 +320,7 @@ defmodule UmaDbClient do
   - `:backwards` — if `true`, read in reverse order
   - `:after` — read only events after this position (exclusive), in the
     direction of travel: positions greater than it, or less than it when
-    `:backwards` is `true`. Requires UmaDB 0.8.0 or later.
+    `:backwards` is `true`. Works with every server version; see below.
   - `:limit` — maximum number of events to return
   - `:batch_size` — number of events per server response batch
   - `:subscribe` — if `true`, keep the stream open for new events after catching up
@@ -281,10 +334,22 @@ defmodule UmaDbClient do
   other means `after: n - 1` for `start: n` reading forwards, and
   `after: n + 1` reading backwards. Reading on from the last position you
   have seen is simply `after: last_seen`.
+
+  ## Older servers
+
+  Servers before UmaDB 0.8.0 do not know `ReadRequest.after` and would
+  silently ignore it. So when `:after` is given, `read/2` first checks the
+  server with `get_server_info/1` (once per channel, then cached). It sends
+  `after` only to a server reporting protocol version 2 or later; otherwise it
+  sends the equivalent inclusive `start` (`after + 1` forwards, `after - 1`
+  backwards), which every server understands. If the check fails outright, the
+  `start` form is used and the check is retried on the next read.
   """
   @spec read(channel(), keyword()) :: {:ok, Enumerable.t()} | {:error, term()}
   def read(channel, opts \\ []) do
-    case Stub.read(channel, __read_request__(opts)) do
+    after_supported? = Keyword.get(opts, :after) == nil or after_supported?(channel)
+
+    case Stub.read(channel, __read_request__(opts, after_supported?)) do
       {:ok, grpc_stream} ->
         {:ok, flatten_sequenced_events(grpc_stream, V1.ReadResponse)}
 
@@ -326,7 +391,7 @@ defmodule UmaDbClient do
 
   @doc false
   @spec __read_request__(keyword()) :: V1.ReadRequest.t()
-  def __read_request__(opts) do
+  def __read_request__(opts, after_supported? \\ true) do
     if Keyword.has_key?(opts, :after) and Keyword.has_key?(opts, :start) do
       raise ArgumentError,
             "UmaDbClient.read/2 accepts :after or the deprecated :start, not both"
@@ -334,15 +399,34 @@ defmodule UmaDbClient do
 
     if Keyword.has_key?(opts, :start), do: warn_start_deprecated()
 
+    backwards = Keyword.get(opts, :backwards)
+
+    {start, after_pos} =
+      case Keyword.get(opts, :after) do
+        nil -> {Keyword.get(opts, :start), nil}
+        after_pos when after_supported? -> {nil, after_pos}
+        after_pos -> {after_to_start(after_pos, backwards), nil}
+      end
+
     %V1.ReadRequest{
       query: Keyword.get(opts, :query),
-      start: Keyword.get(opts, :start),
-      after: Keyword.get(opts, :after),
-      backwards: Keyword.get(opts, :backwards),
+      start: start,
+      after: after_pos,
+      backwards: backwards,
       limit: Keyword.get(opts, :limit),
       subscribe: Keyword.get(opts, :subscribe),
       batch_size: Keyword.get(opts, :batch_size)
     }
+  end
+
+  defp after_to_start(after_pos, true), do: max(after_pos - 1, 0)
+  defp after_to_start(after_pos, _forwards), do: after_pos + 1
+
+  defp after_supported?(channel) do
+    case get_server_info(channel) do
+      {:ok, %{protocol_version: version}} -> version >= 2
+      _ -> false
+    end
   end
 
   @start_warned_key {__MODULE__, :start_deprecation_warned}

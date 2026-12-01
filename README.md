@@ -14,7 +14,7 @@ Add `uma_db_client` to your list of dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:uma_db_client, "~> 0.8.0"}
+    {:uma_db_client, "~> 0.8.1"}
   ]
 end
 ```
@@ -150,7 +150,7 @@ event = MyApp.DB.event(type: "Snapshot", raw_data: <<1, 2, 3>>)
 Passing both `:data` and `:raw_data` raises `ArgumentError`.
 
 The facade also delegates `append/3`, `head/1`, `get_tracking_info/2`,
-`connect/2` and the builders (`query/1`, `query_item/2`, `append_condition/1`,
+`get_server_info/1`, `connect/2` and the builders (`query/1`, `query_item/2`, `append_condition/1`,
 `tracking_info/2`), so it can replace `UmaDbClient` and `UmaDbClient.Builder`
 entirely:
 
@@ -321,9 +321,15 @@ move: pass the last position you have.
 {:ok, stream} = UmaDbClient.read(channel, backwards: true, after: oldest_seen, limit: 10)
 ```
 
-> **`:after` needs UmaDB 0.8.0 or later.** An older server does not know the
-> field and silently ignores it, so the read starts from the beginning (or the
-> end, reading backwards). The client cannot detect the server's version.
+`:after` works with every server version. Servers before UmaDB 0.8.0 do not
+know the field and would silently ignore it, so when `:after` is given the
+client first checks the server's protocol version (once per channel; see
+[Server Information](#server-information)) and, for an older server, sends the
+equivalent inclusive `start` instead.
+
+> **Use 0.8.1 or later, not 0.8.0.** uma_db_client 0.8.0 sent `after`
+> unconditionally, so against a server older than UmaDB 0.8.0 the read silently
+> started from the beginning (or the end, reading backwards).
 
 `:start` (inclusive) is deprecated since 0.8.0. It still works and logs a
 warning once; passing both `:after` and `:start` raises `ArgumentError`. To
@@ -361,6 +367,23 @@ when the log is empty.
 ```elixir
 {:ok, position} = UmaDbClient.head(channel)
 ```
+
+## Server Information
+
+`UmaDbClient.get_server_info/1` reports the server's version and its gRPC
+protocol version, which increases only when UmaDB's gRPC API changes (`1` for
+the 0.7.x API, `2` from UmaDB 0.8.1). Servers older than 0.8.1 do not implement
+it and answer `{:error, :not_implemented}`; treat that as protocol version 1.
+
+```elixir
+case UmaDbClient.get_server_info(channel) do
+  {:ok, %{version: version, protocol_version: protocol}} -> {version, protocol}
+  {:error, :not_implemented} -> {:unknown, 1}
+end
+```
+
+The answer is cached per channel, so calling it repeatedly is free. Use it at
+startup to refuse to run against a server that lacks something you depend on.
 
 ## Tracking Consumer Positions
 

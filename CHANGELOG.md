@@ -5,6 +5,30 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.1] - 2026-12-01
+
+### Added
+
+- `get_server_info/1` returns `{:ok, %{version: _, protocol_version: _}}`
+  from UmaDB's new `GetServerInfo` RPC (`umadb-proto` 0.8.1). Servers older
+  than 0.8.1 answer `{:error, :not_implemented}`, meaning protocol version 1.
+  The answer is cached per channel. Also delegated by `use UmaDbClient`
+  facades.
+
+### Fixed
+
+- `read/2`'s `:after` now works against servers older than UmaDB 0.8.0. In
+  0.8.0 it was sent unconditionally, and an older server silently ignored it
+  and read from the beginning. `read/2` now checks the server's protocol
+  version once per channel and, below version 2, sends the equivalent
+  inclusive `start` (`after + 1` forwards, `after - 1` backwards), matching
+  UmaDB's Rust and Python clients. **Use 0.8.1 rather than 0.8.0.**
+
+### Changed
+
+- Track `umadb-proto` 0.8.1: the `GetServerInfo` RPC and its two messages, and
+  comment-only changes elsewhere.
+
 ## [0.8.0] - 2026-11-30
 
 ### Added
@@ -248,6 +272,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Build and publish GitHub Actions workflows.
 - MIT license.
 
+[0.8.1]: https://github.com/evntd/uma_db_client/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/evntd/uma_db_client/compare/v0.7.19...v0.8.0
 [0.7.19]: https://github.com/evntd/uma_db_client/compare/v0.7.18...v0.7.19
 [0.7.18]: https://github.com/evntd/uma_db_client/compare/v0.7.17...v0.7.18
