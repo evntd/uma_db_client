@@ -80,6 +80,10 @@ unchanged and still unshipped.
 | 19 | 30 advisories in the committed `mix.lock`; one is a single command | 1 command, then a decision | now |
 | 20 | ~~The line-363 comment documents a command that cannot work~~ **resolved in 0.7.16** | done | 0.7.16 |
 
+**0.8.0 shipped 2026-11-30 with only the `read/2` `:after` alignment** (Jake's
+call). The items marked 0.8.0 above were deferred, not dropped; read that
+column as "next minor".
+
 Three more items are not in the table because they need no work. Item 16 was
 checked and is fine, recorded so it is not checked again. Items 17 and 18 are
 outside this repo: not this repo's to fix, but this repo's problem.

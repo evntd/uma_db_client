@@ -1,4 +1,4 @@
-# Generated from umadb-proto 0.7.19 proto/v1/umadb.proto (package umadb.v1)
+# Generated from umadb-proto 0.8.0 proto/v1/umadb.proto (package umadb.v1)
 # To regenerate:
 #   protoc --elixir_out=plugins=grpc:./lib \
 #          --proto_path=<path-to-proto-dir> \
@@ -81,6 +81,7 @@ defmodule UmaDb.V1.ReadRequest do
   field(:limit, 4, proto3_optional: true, type: :uint32)
   field(:subscribe, 5, proto3_optional: true, type: :bool, deprecated: true)
   field(:batch_size, 6, proto3_optional: true, type: :uint32, json_name: "batchSize")
+  field(:after, 7, proto3_optional: true, type: :uint64)
 end
 
 defmodule UmaDb.V1.ReadResponse do

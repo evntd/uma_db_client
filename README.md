@@ -14,7 +14,7 @@ Add `uma_db_client` to your list of dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:uma_db_client, "~> 0.7.19"}
+    {:uma_db_client, "~> 0.8.0"}
   ]
 end
 ```
@@ -302,16 +302,33 @@ query =
 events = Enum.to_list(stream)
 ```
 
-Additional options — `:start` (inclusive), `:backwards`, `:limit`, and
-`:batch_size` (events per server response):
+Additional options: `:backwards`, `:after`, `:limit`, and `:batch_size`
+(events per server response).
+
+`:after` is **exclusive, in the direction of travel**: reading forwards it
+returns positions greater than `after`, reading backwards positions less than
+it. That makes resuming from a snapshot and paging in either direction the same
+move: pass the last position you have.
 
 ```elixir
 # The 10 most recent events.
 {:ok, stream} = UmaDbClient.read(channel, backwards: true, limit: 10)
 
-# Everything from position 100 onward, in batches of 500.
-{:ok, stream} = UmaDbClient.read(channel, start: 100, batch_size: 500)
+# Everything after position 100, in batches of 500.
+{:ok, stream} = UmaDbClient.read(channel, after: 100, batch_size: 500)
+
+# The next page of 10, going backwards from the oldest event seen so far.
+{:ok, stream} = UmaDbClient.read(channel, backwards: true, after: oldest_seen, limit: 10)
 ```
+
+> **`:after` needs UmaDB 0.8.0 or later.** An older server does not know the
+> field and silently ignores it, so the read starts from the beginning (or the
+> end, reading backwards). The client cannot detect the server's version.
+
+`:start` (inclusive) is deprecated since 0.8.0. It still works and logs a
+warning once; passing both `:after` and `:start` raises `ArgumentError`. To
+convert, `start: n` is `after: n - 1` reading forwards and `after: n + 1`
+reading backwards.
 
 ## Subscribing
 

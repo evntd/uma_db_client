@@ -5,6 +5,31 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-11-30
+
+### Added
+
+- `read/2` accepts `:after`, an **exclusive** position in the direction of
+  travel: forwards it reads positions greater than `after`, backwards positions
+  less than it. Sent as the new `ReadRequest.after` field (field 7) from
+  `umadb-proto` 0.8.0, aligning with UmaDB's Rust and Python clients.
+
+  **Requires UmaDB 0.8.0 or later.** An older server silently ignores the
+  field and reads from the beginning.
+
+### Deprecated
+
+- `read/2`'s `:start` (inclusive). It still works against every server version
+  and logs a deprecation warning once per VM. Convert `start: n` to
+  `after: n - 1` reading forwards, or `after: n + 1` reading backwards.
+  Passing both raises `ArgumentError`.
+
+### Changed
+
+- Track `umadb-proto` 0.8.0. The only proto change is the new
+  `ReadRequest.after` field; servers keep accepting `start`, so existing code
+  keeps working unchanged.
+
 ## [0.7.19] - 2026-11-30
 
 ### Changed
@@ -223,6 +248,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Build and publish GitHub Actions workflows.
 - MIT license.
 
+[0.8.0]: https://github.com/evntd/uma_db_client/compare/v0.7.19...v0.8.0
 [0.7.19]: https://github.com/evntd/uma_db_client/compare/v0.7.18...v0.7.19
 [0.7.18]: https://github.com/evntd/uma_db_client/compare/v0.7.17...v0.7.18
 [0.7.17]: https://github.com/evntd/uma_db_client/compare/v0.7.16...v0.7.17

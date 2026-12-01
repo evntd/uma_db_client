@@ -367,6 +367,44 @@ defmodule UmaDbClientTest do
     end
   end
 
+  describe "read/2 request options" do
+    import ExUnit.CaptureLog
+
+    test ":after is sent as ReadRequest.after, leaving start unset" do
+      req = UmaDbClient.__read_request__(after: 41, backwards: true, limit: 10)
+      assert %V1.ReadRequest{after: 41, start: nil, backwards: true, limit: 10} = req
+    end
+
+    test "no position option leaves both fields unset" do
+      assert %V1.ReadRequest{after: nil, start: nil} = UmaDbClient.__read_request__([])
+    end
+
+    test "ReadRequest.after round-trips as field 7" do
+      req = %V1.ReadRequest{after: 41}
+      assert V1.ReadRequest.decode(V1.ReadRequest.encode(req)) == req
+      assert V1.ReadRequest.encode(req) == <<7 * 8, 41>>
+    end
+
+    test "deprecated :start is still sent, and warns once" do
+      :persistent_term.erase({UmaDbClient, :start_deprecation_warned})
+
+      log =
+        capture_log(fn ->
+          assert %V1.ReadRequest{start: 3, after: nil} = UmaDbClient.__read_request__(start: 3)
+        end)
+
+      assert log =~ ":start option is deprecated"
+
+      assert capture_log(fn -> UmaDbClient.__read_request__(start: 3) end) == ""
+    end
+
+    test "passing both :after and :start raises" do
+      assert_raise ArgumentError, ~r/:after or the deprecated :start, not both/, fn ->
+        UmaDbClient.__read_request__(after: 1, start: 3)
+      end
+    end
+  end
+
   describe "append/3 error normalization" do
     defp rpc_error(status, message), do: %GRPC.RPCError{status: status, message: message}
 
@@ -482,6 +520,29 @@ defmodule UmaDbClientTest do
 
       events = Enum.to_list(stream)
       assert Enum.any?(events, &(&1.event.event_type == "ReadTestEvent"))
+    end
+
+    test "read/2 :after is exclusive in the direction of travel (UmaDB 0.8.0+)", %{
+      channel: channel
+    } do
+      tag = "test:after:#{System.unique_integer([:positive])}"
+      events = for i <- 1..5, do: Builder.event(type: "AfterTest#{i}", tags: [tag])
+      {:ok, _} = UmaDbClient.append(channel, events)
+
+      query = Builder.query([Builder.query_item([], [tag])])
+
+      positions = fn opts ->
+        {:ok, stream} = UmaDbClient.read(channel, [query: query] ++ opts)
+        Enum.map(stream, & &1.position)
+      end
+
+      [p1, p2, p3, p4, p5] = positions.([])
+
+      assert positions.(after: p2) == [p3, p4, p5]
+      assert positions.(backwards: true, after: p4) == [p3, p2, p1]
+      assert positions.(after: p2, limit: 2) == [p3, p4]
+      assert positions.(after: p5) == []
+      assert positions.(backwards: true, after: 0) == []
     end
 
     test "get_tracking_info/2 returns nil for unknown source", %{channel: channel} do

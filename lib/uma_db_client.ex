@@ -43,6 +43,8 @@ defmodule UmaDbClient do
   See `__using__/1` for the full list of generated functions.
   """
 
+  require Logger
+
   alias UmaDb.V1.DCB.Stub
   alias UmaDb.V1
 
@@ -262,24 +264,27 @@ defmodule UmaDbClient do
   ## Options
 
   - `:query` — `UmaDb.V1.Query` to filter by event type and/or tags
-  - `:start` — starting position (inclusive)
   - `:backwards` — if `true`, read in reverse order
+  - `:after` — read only events after this position (exclusive), in the
+    direction of travel: positions greater than it, or less than it when
+    `:backwards` is `true`. Requires UmaDB 0.8.0 or later.
   - `:limit` — maximum number of events to return
-  - `:subscribe` — if `true`, keep the stream open for new events after catching up
   - `:batch_size` — number of events per server response batch
+  - `:subscribe` — if `true`, keep the stream open for new events after catching up
+  - `:start` — **deprecated**, use `:after`. Starting position (inclusive).
+    Still sent as the proto's `start` field and still honored by the server;
+    logs a deprecation warning once per VM.
+
+  Passing both `:after` and `:start` raises `ArgumentError`.
+
+  `:after` is exclusive where `:start` was inclusive. Moving from one to the
+  other means `after: n - 1` for `start: n` reading forwards, and
+  `after: n + 1` reading backwards. Reading on from the last position you
+  have seen is simply `after: last_seen`.
   """
   @spec read(channel(), keyword()) :: {:ok, Enumerable.t()} | {:error, term()}
   def read(channel, opts \\ []) do
-    request = %V1.ReadRequest{
-      query: Keyword.get(opts, :query),
-      start: Keyword.get(opts, :start),
-      backwards: Keyword.get(opts, :backwards),
-      limit: Keyword.get(opts, :limit),
-      subscribe: Keyword.get(opts, :subscribe),
-      batch_size: Keyword.get(opts, :batch_size)
-    }
-
-    case Stub.read(channel, request) do
+    case Stub.read(channel, __read_request__(opts)) do
       {:ok, grpc_stream} ->
         {:ok, flatten_sequenced_events(grpc_stream, V1.ReadResponse)}
 
@@ -316,6 +321,40 @@ defmodule UmaDbClient do
 
       {:error, _} = err ->
         err
+    end
+  end
+
+  @doc false
+  @spec __read_request__(keyword()) :: V1.ReadRequest.t()
+  def __read_request__(opts) do
+    if Keyword.has_key?(opts, :after) and Keyword.has_key?(opts, :start) do
+      raise ArgumentError,
+            "UmaDbClient.read/2 accepts :after or the deprecated :start, not both"
+    end
+
+    if Keyword.has_key?(opts, :start), do: warn_start_deprecated()
+
+    %V1.ReadRequest{
+      query: Keyword.get(opts, :query),
+      start: Keyword.get(opts, :start),
+      after: Keyword.get(opts, :after),
+      backwards: Keyword.get(opts, :backwards),
+      limit: Keyword.get(opts, :limit),
+      subscribe: Keyword.get(opts, :subscribe),
+      batch_size: Keyword.get(opts, :batch_size)
+    }
+  end
+
+  @start_warned_key {__MODULE__, :start_deprecation_warned}
+
+  defp warn_start_deprecated do
+    unless :persistent_term.get(@start_warned_key, false) do
+      :persistent_term.put(@start_warned_key, true)
+
+      Logger.warning(
+        "UmaDbClient.read/2's :start option is deprecated; use :after (exclusive). " <>
+          "Reading forwards, start: n is after: n - 1."
+      )
     end
   end
 
