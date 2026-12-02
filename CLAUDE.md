@@ -57,7 +57,7 @@ When a change is small like that, hand-edit the vendored file rather than regene
    # proto now at /tmp/umadb-proto-${VERSION}/proto/v1/umadb.proto
    ```
 
-   If crates.io does not have the version yet (0.8.2 lagged its GitHub tag), take the proto from the tag instead: `gh api "repos/umadb-io/umadb/contents/umadb-proto/proto/v1/umadb.proto?ref=v${VERSION}" --jq .content | base64 -d`.
+   **If crates.io does not have the version (a 404), stop the release** and wait until it is published; do not take the proto from the GitHub tag instead.
 
    (If you already have the crate locally, e.g. via a Rust build, it lives under `~/.cargo/registry/src/*/umadb-proto-${VERSION}/proto/v1/umadb.proto`.)
 
