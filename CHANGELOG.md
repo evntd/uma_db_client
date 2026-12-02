@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.2] - 2026-12-01
+
+### Changed
+
+- Track UmaDB 0.8.2. The proto changed in comments only, so there are no wire
+  or public-API changes.
+- **Upgrade servers to UmaDB 0.8.2.** Up to 0.8.1, an `append/3` with no
+  events and an append condition that fails makes the server process exit
+  instead of answering (verified on 0.8.1; UmaDB is crash-safe, so nothing is
+  lost, but the server goes down). An empty append with a condition is a
+  normal pattern for advancing a tracking cursor. From 0.8.2 the server
+  refuses it like any failed condition, which this client returns as
+  `{:error, {:append_condition_failed, %{position: _}}}`.
+
 ## [0.8.1] - 2026-12-01
 
 ### Added
@@ -272,6 +286,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Build and publish GitHub Actions workflows.
 - MIT license.
 
+[0.8.2]: https://github.com/evntd/uma_db_client/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/evntd/uma_db_client/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/evntd/uma_db_client/compare/v0.7.19...v0.8.0
 [0.7.19]: https://github.com/evntd/uma_db_client/compare/v0.7.18...v0.7.19

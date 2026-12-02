@@ -594,6 +594,20 @@ defmodule UmaDbClientTest do
              ) == {:error, {:append_condition_failed, %{position: pos}}}
     end
 
+    # UmaDB 0.8.1 and earlier exit on this request instead of answering it.
+    test "an empty append/3 with a failing condition is refused (UmaDB 0.8.2+)", %{
+      channel: channel
+    } do
+      tag = "test:empty:#{System.unique_integer([:positive])}"
+      {:ok, pos} = UmaDbClient.append(channel, [Builder.event(type: "EmptyTest", tags: [tag])])
+
+      query = Builder.query([Builder.query_item([], [tag])])
+      condition = Builder.append_condition(fail_if_events_match: query, after: pos - 1)
+
+      assert UmaDbClient.append(channel, [], condition: condition) ==
+               {:error, {:append_condition_failed, %{position: pos}}}
+    end
+
     test "append/3 refuses an equal or lower tracking position", %{channel: channel} do
       source = "test:tracking '#{System.unique_integer([:positive])}' with spaces"
       {:ok, _} = UmaDbClient.append(channel, [], tracking_info: Builder.tracking_info(source, 5))
