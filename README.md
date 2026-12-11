@@ -14,7 +14,7 @@ Add `uma_db_client` to your list of dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:uma_db_client, "~> 0.8.3"}
+    {:uma_db_client, "~> 0.8.5"}
   ]
 end
 ```
